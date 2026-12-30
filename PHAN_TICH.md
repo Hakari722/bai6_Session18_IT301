@@ -1,60 +1,71 @@
-# Phân tích lỗi: dải Giá tốt
+# Phân tích lỗi: gộp lịch nhiều bến
 
-## 1. Chạy tay `k = 3`
+## 1. Chạy tay mã hiện tại với ba bến
 
-Danh sách ban đầu: `[259, 99, 149, 389, 129, 99, 459, 75, 199]`.
+Đầu vào: schedules gồm mien_dong (05:30, 09:15, 22:00), mien_tay (06:00, 13:00), an_suong (07:00, 10:30, 23:00).
+Ban đầu: result = schedules[0] = ['05:30', '09:15', '22:00'].
+Vòng lặp chạy với range(1, 3 - 1) = range(1, 2), tức chỉ có một vòng k = 1:
 
-| Lượt (i) | min_index | List sau lượt |
+| k | Hai list đem trộn | result sau vòng |
 |---|---|---|
-| 0 | 7 (giá 75) | [75, 99, 149, 389, 129, 99, 459, 259, 199] |
-| 1 | 1 (giá 99) | [75, 99, 149, 389, 129, 99, 459, 259, 199] |
-| 2 | 5 (giá 99) | [75, 99, 99, 389, 129, 149, 459, 259, 199] |
+| 1 | ['05:30', '09:15', '22:00'] và ['06:00', '13:00'] | ['05:30', '06:00', '09:15', '13:00', '22:00'] |
 
-Kết quả trả về [75, 99, 99] đúng, nhưng trang shop vẫn bị lỗi vì prices gốc bị hoán đổi vị trí tại chỗ (75 nhảy lên đầu, 259 bị đẩy xuống cuối), làm mất thứ tự đăng bán ban đầu của shop.
+Bến không bao giờ được trộn là an_suong (bến cuối cùng, ở chỉ số 2), vì cận trên của range là len(schedules) - 1 nên vòng lặp dừng trước phần tử cuối.
 
-## 2. Lỗi đổi list gốc
+## 2. Các giá trị k theo số bến
 
-- **Dòng gây lỗi:** prices[i], prices[min_index] = prices[min_index], prices[i] hoán đổi trực tiếp trên tham số prices truyền vào.
-- **Cách sửa:** Sao chép sang list tạm work = prices[:] ở đầu hàm và chạy Selection sort trên work thay vì prices.
+Với range(1, len(schedules) - 1):
 
-## 3. Lỗi với `k` âm
+- Có 1 bến: range(1, 0) -> không có giá trị k nào (0 vòng).
+- Có 2 bến: range(1, 1) -> không có giá trị k nào (0 vòng).
+- Có 3 bến: range(1, 2) -> k = 1.
+- Có 4 bến: range(1, 3) -> k = 1, 2.
 
-- Với k = -2, range(-2) rỗng nên vòng for chạy **0 lượt**.
-- Tuy nhiên, dòng return prices[:k] trở thành return prices[:-2], cắt bỏ 2 phần tử cuối và trả về 7 phần tử đầu ([75, 99, 99, 389, 129, 149, 459]) thay vì [].
-- Với k = 0, range(0) cũng chạy 0 lượt và prices[:0] trả về [], nên tình cờ cho kết quả đúng.
-- **Cách sửa:** Thêm kiểm tra if k <= 0 or not prices: return [] ngay đầu hàm.
+## 3. Lỗi làm đổi lịch gốc
 
-## 4. Lỗi khi k lớn hơn số món
+- Khi chỉ có 1 bến, vòng lặp không chạy nên hàm trả về chính result = schedules[0] (tức board và only cùng trỏ tới một đối tượng list duy nhất). Khi bảng điện tử gọi board.append('21:00'), list gốc only cũng bị thêm '21:00'.
+- Khi có từ 2 bến trở lên (và nếu vòng lặp chạy ít nhất 1 lần, tức từ 3 bến trở lên trong mã cũ), hàm merge luôn tạo và trả về một list mới hoàn toàn, nên result được gán sang list mới và không còn trỏ vào schedules[0].
 
-- Với list 4 món (len(prices) == 4) và k = 10:
-  - Các lượt i = 0, 1, 2, 3 chạy bình thường.
-  - Sang **lượt i = 4**, min_index = 4, vòng for j in range(5, 4) không chạy, đến dòng prices[i], prices[min_index] = prices[min_index], prices[i] truy cập prices[4] (vượt quá chỉ số 0..3) nên báo **IndexError: list index out of range**.
-- **Cách sửa:** Giới hạn số lượt lặp bằng limit = min(k, len(work)) và trả về work[:limit].
+## 4. Lỗi ngày nghỉ lễ và giá trị khởi đầu đúng
 
-## 5. Số phép so sánh của `k` lượt
+- Ngày nghỉ lễ (schedules = []), dòng result = schedules[0] truy cập phần tử đầu của list rỗng nên gây lỗi IndexError: list index out of range.
+- Giá trị khởi đầu đúng là result = [] và duyệt qua mọi bến trong schedules (for schedule in schedules: result = merge(result, schedule)):
+  - Khi schedules rỗng: vòng lặp không chạy, trả về [] (không còn IndexError).
+  - Khi có 1 bến: merge([], only) tạo ra một list mới hoàn toàn, không còn trỏ chung với only.
+  - Khi có nhiều bến: mọi bến kể cả bến cuối cùng đều được trộn đủ.
 
-- Chạy `k` lượt Selection sort trên `n` món ($k \le n$) tốn:
-  $$(n - 1) + (n - 2) + \dots + (n - k) = \frac{k(2n - k - 1)}{2} \text{ phép so sánh}$$
-- Với $n = 2.000$, $k = 5$:
-  - `5` lượt Selection sort tốn: `1999 + 1998 + 1997 + 1996 + 1995 = 9.985` phép so sánh.
-  - Xếp cả list bằng Selection sort ($1.999$ lượt) tốn: $\frac{2000 \times 1999}{2} = 1.999.000$ phép so sánh (nhiều gấp ~`200` lần).
+## 5. Các lần gọi merge sau khi sửa
 
-## 6. Khi nào chạy `k` lượt
+Với ba bến của kịch bản (mien_dong, mien_tay, an_suong):
 
-- Nên chạy `k` lượt Selection sort khi $k$ nhỏ so với $n$ (ví dụ $k = 3..6$ trên shop $n = 2.000$ món, chỉ tốn $O(kn)$ thay vì $O(n \log n)$ hay $O(n^2)$).
-- Hai cách Selection sort (chạy `k` lượt vs xếp cả list) tốn như nhau khi **$k \ge n - 1$**, vì lúc đó thuật toán đều chạy đủ $n - 1$ lượt để xếp toàn bộ list ($O(n^2)$).
+1. merge([], ['05:30', '09:15', '22:00']) -> 0 phép so sánh (do list trái rỗng).
+2. merge(['05:30', '09:15', '22:00'], ['06:00', '13:00']) -> 4 phép so sánh (05:30 <= 06:00, 09:15 <= 06:00, 09:15 <= 13:00, 22:00 <= 13:00).
+3. merge(['05:30', '06:00', '09:15', '13:00', '22:00'], ['07:00', '10:30', '23:00']) -> 7 phép so sánh (tới khi hết 5 phần tử bên trái ở 22:00 <= 23:00).
 
-## 7. Bộ nhớ phụ
+Tổng cộng: 0 + 4 + 7 = 11 phép so sánh.
 
-- Sau khi sửa, hàm tốn bộ nhớ phụ **$O(n)$** do `work = prices[:]` sao chép toàn bộ danh sách `n` phần tử.
-- **Ý tưởng giữ list gốc mà không chép cả list:** Duyệt tìm giá nhỏ nhất `k` lần trên `prices` (không hoán đổi), dùng một `set` lưu chỉ số các phần tử đã chọn để bỏ qua ở các lượt sau và đưa giá tìm được vào list kết quả — khi đó bộ nhớ phụ chỉ còn **$O(k)$**.
+## 6. Số phép so sánh của trộn lần lượt
+
+Khi trộn hai list có độ dài a và b, số phép so sánh nhiều nhất là a + b - 1. Với k bến, mỗi bến m chuyến:
+- Lần 1 trộn [] với bến 1: 0 phép so sánh.
+- Các lần thứ i (từ 2 đến k) trộn (i - 1)m phần tử với m phần tử: tối đa im - 1 phép so sánh.
+- Tổng số phép so sánh nhiều nhất: m * (k * (k + 1) / 2 - 1) - (k - 1).
+
+Tính cụ thể:
+- Với k = 3, m = 50: (100 - 1) + (150 - 1) = 99 + 149 = 248 phép so sánh.
+- Với k = 30, m = 50: 50 * (30 * 31 / 2 - 1) - 29 = 50 * 464 - 29 = 23.171 phép so sánh.
+
+## 7. So với nối rồi Merge sort
+
+- Nếu nối mọi list rồi chạy Merge sort trên N = k * m phần tử, độ phức tạp thời gian là O(N log N) = O(km log(km)).
+- Trong khi đó, trộn lần lượt tốn O(k^2 * m) = O(kN).
+- Cách nối rồi Merge sort tốt hơn trộn lần lượt khi số bến k lớn hơn log2(km) (ví dụ với k = 30, m = 50 tức N = 1.500, N log2 N khoảng 15.800 phép so sánh, ít hơn 23.171 của trộn lần lượt).
 
 ## 8. Bộ dữ liệu thử
 
 | Dữ liệu | Kết quả mong đợi | Kết quả sau khi sửa |
 |---|---|---|
-| List rỗng: cheapest_k([], 3) | [] | [] |
-| k = 0: cheapest_k([3, 1, 2], 0) | [] | [] |
-| k âm: cheapest_k([3, 1, 2], -2) | [] | [] |
-| k lớn hơn số món: cheapest_k([120, 80, 95, 60], 10)` | [60, 80, 95, 120] | [60, 80, 95, 120] |
-| Giá trùng nhau: cheapest_k([259, 99, 149, 99, 75], 3)` | [75, 99, 99] | [75, 99, 99] |
+| Không bến: merge_all([]) | [] | [] |
+| Một bến: only = ['08:00', '20:00'], board = merge_all([only]), board.append('21:00') | board == ['08:00', '20:00', '21:00'], only == ['08:00', '20:00'] | Đúng như mong đợi |
+| Hai bến: merge_all([['06:00'], ['05:00']]) | ['05:00', '06:00'] | ['05:00', '06:00'] |
+| Có bến rỗng ở giữa: merge_all([['05:00'], [], ['04:00', '06:00']]) | ['04:00', '05:00', '06:00'] | ['04:00', '05:00', '06:00'] |
